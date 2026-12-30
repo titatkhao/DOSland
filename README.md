@@ -26,6 +26,17 @@ pkg install openjdk-17 aapt apksigner zip
 
 This produces `DOSland.apk`. The script signs it with a debug key, so Android may ask you to allow installs from unknown sources.
 
+## Assets (not in this repository)
+
+The disk images and driver programs are not in this repository. The app needs them in `app/src/main/assets/dos/` before it builds and runs:
+
+- `dosland-boot.img`: the MS-DOS 6.22 boot floppy. Use your own copy of the disk.
+- `dosland-c.img`: the C: hard disk with MS-DOS installed. Build it with `tools/make-c-drive.py <MS-DOS_6.22.iso> <dosland-boot.img> <output.img>`.
+- `dosland-d.img`: an empty D: data disk.
+- `MOUSE.COM`, `NETDRV.COM`, `XMSDRV.COM`: build each from its source in `tools/` with NASM, for example `nasm -f bin -o MOUSE.COM tools/MOUSE.ASM`.
+
+Only use MS-DOS files you have the rights to.
+
 ## Test the emulator on a computer (no Android needed)
 
 ```sh
