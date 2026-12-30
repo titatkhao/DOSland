@@ -1,0 +1,14 @@
+Put the DOSland disk images and driver programs in this folder.
+They are not stored in the repository, so git ignores them.
+
+Needed files (names must match exactly):
+
+  dosland-boot.img   MS-DOS 6.22 boot floppy (use your own copy)
+  dosland-c.img      C: hard disk with MS-DOS installed
+                     (made with tools/make-c-drive.py)
+  dosland-d.img      empty D: data disk
+  MOUSE.COM          built from tools/MOUSE.ASM with NASM
+  NETDRV.COM         built from tools/NETDRV.ASM with NASM
+  XMSDRV.COM         built from tools/XMSDRV.ASM with NASM
+
+The README explains how to build each file.

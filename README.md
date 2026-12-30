@@ -62,7 +62,7 @@ The result is `DOSland.apk`. Install it on the phone and allow installs from unk
 
 ## Assets (not in this repository)
 
-The disk images and driver programs are not in this repository. The app needs them in `app/src/main/assets/dos/` before it builds and runs:
+The disk images and driver programs are not in this repository. Put them in `app/src/main/assets/dos/`, where the repository has a placeholder file that lists what is needed. Git ignores the image and program files there. The app needs them before it builds and runs:
 
 - `dosland-boot.img`: the MS-DOS 6.22 boot floppy. Use your own copy of the disk.
 - `dosland-c.img`: the C: hard disk with MS-DOS installed. Build it with `tools/make-c-drive.py <MS-DOS_6.22.iso> <dosland-boot.img> <output.img>`.

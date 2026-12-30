@@ -3,4 +3,5 @@ build/
 *.apk
 *.class
 *-c.img
-app/src/main/assets/
+app/src/main/assets/dos/*.img
+app/src/main/assets/dos/*.COM
