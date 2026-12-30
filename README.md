@@ -15,16 +15,50 @@ No WebView, no browser, no network. The emulator and the screen are plain Androi
 - **Keyboard:** `Keys.java` turns Android key events into BIOS keystrokes (ASCII plus scan code). `MainActivity` adds sticky CTRL and ALT for the extra-keys bar.
 - **Disk:** `app/src/main/assets/dos/dosland-boot.img` is your MS-DOS 6.22 boot floppy, with its CONFIG.SYS and AUTOEXEC.BAT replaced by a minimal pair (no HIMEM, no CD driver).
 
-## Build on Termux
+## Build on Linux
+
+You need JDK 17, `zip`, `unzip`, and the Android SDK command-line tools. Install the SDK packages once:
 
 ```sh
-pkg install openjdk-17 aapt apksigner zip
-# Needs android.jar for API 34. Put it at ~/android-sdk/platforms/android-34/android.jar
-# or set ANDROID_JAR=/path/to/android.jar
-./build.sh
+sdkmanager --licenses
+sdkmanager "platforms;android-34" "build-tools;34.0.0"
 ```
 
-This produces `DOSland.apk`. The script signs it with a debug key, so Android may ask you to allow installs from unknown sources.
+Then run these commands from the repository root. Set `SDK` to your Android SDK folder, for example `~/Android/Sdk`:
+
+```sh
+SDK="${ANDROID_HOME:-$HOME/Android/Sdk}"
+BT="$SDK/build-tools/34.0.0"
+JAR="$SDK/platforms/android-34/android.jar"
+rm -rf build && mkdir -p build/classes build/dex
+
+# 1. Package the manifest and assets
+"$BT/aapt2" link -o build/unsigned.apk -I "$JAR" \
+  --manifest app/src/main/AndroidManifest.xml -A app/src/main/assets \
+  --min-sdk-version 24 --target-sdk-version 34
+
+# 2. Compile the Java code
+javac -encoding UTF-8 -source 8 -target 8 -Xlint:-options -g -cp "$JAR" -d build/classes \
+  $(find app/src/main/java -name '*.java')
+jar --create --file build/classes.jar -C build/classes .
+
+# 3. Convert to DEX
+"$BT/d8" --min-api 24 --lib "$JAR" --output build/dex build/classes.jar
+
+# 4. Add classes.dex to the package
+(cd build/dex && zip -q -j ../unsigned.apk classes.dex)
+
+# 5. Sign with a debug key (created once) and write DOSland.apk
+[ -f ~/.dosland-debug.keystore ] || keytool -genkeypair -keystore ~/.dosland-debug.keystore \
+  -storepass android -keypass android -alias dosland -keyalg RSA -keysize 2048 \
+  -validity 20000 -dname "CN=DOSland"
+"$BT/apksigner" sign --ks ~/.dosland-debug.keystore --ks-pass pass:android \
+  --key-pass pass:android --ks-key-alias dosland --out DOSland.apk build/unsigned.apk
+```
+
+If step 3 fails, change `-g` to `-g:none` in step 2, then run steps 2 to 4 again.
+
+The result is `DOSland.apk`. Install it on the phone and allow installs from unknown sources. The debug key means Android treats it as a development build.
 
 ## Assets (not in this repository)
 
@@ -75,7 +109,6 @@ The self-test boots DOS, types VER, ECHO, MEM, DIR and EDIT one key at a time, a
 ## Project layout
 
 ```
-build.sh                                          Termux build script
 tools/SelfTest.java                               emulator regression test (any JVM)
 tools/ConsoleBoot.java                            headless driver that prints the screen
 app/src/main/AndroidManifest.xml
