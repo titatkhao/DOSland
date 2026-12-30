@@ -1,0 +1,91 @@
+# DOSland
+
+A native Android terminal that runs MS-DOS 6.22 on a built-in Intel 8086/80186 PC emulator.
+
+You get a black screen of text like Termux, an extra-keys bar above the keyboard (Esc, Tab, sticky Ctrl and Alt, arrows, F1–F12, and more), and hardware keyboards that work the way they do in Termux.
+
+No WebView, no browser, no network. The emulator and the screen are plain Android/Java code.
+
+## How it works
+
+- **CPU:** an 8086 real-mode interpreter with the 80186 additions (ENTER, PUSHA, IMUL with immediate, and so on). It is in `app/src/main/java/com/dosland/emu/Cpu.java`. MS-DOS 6.22's boot files and COMMAND.COM run on it unchanged.
+- **BIOS:** the BIOS services are written in Java (`Bios.java`): video (INT 10h), disk (INT 13h), keyboard (INT 16h), clock (INT 1Ah) and memory size. DOS reaches them through the normal interrupt vectors, so DOS's own INT 21h code runs from the floppy image.
+- **Machine:** 1 MB of RAM, one floppy drive (A:) and a timer driven by the real clock (`Machine.java`).
+- **Screen:** `TerminalView` draws the 80×25 VGA text buffer with the 16-colour palette and code page 437 box-drawing characters.
+- **Keyboard:** `Keys.java` turns Android key events into BIOS keystrokes (ASCII plus scan code). `MainActivity` adds sticky CTRL and ALT for the extra-keys bar.
+- **Disk:** `app/src/main/assets/dos/dosland-boot.img` is your MS-DOS 6.22 boot floppy, with its CONFIG.SYS and AUTOEXEC.BAT replaced by a minimal pair (no HIMEM, no CD driver).
+
+## Build on Termux
+
+```sh
+pkg install openjdk-17 aapt apksigner zip
+# Needs android.jar for API 34. Put it at ~/android-sdk/platforms/android-34/android.jar
+# or set ANDROID_JAR=/path/to/android.jar
+./build.sh
+```
+
+This produces `DOSland.apk`. The script signs it with a debug key, so Android may ask you to allow installs from unknown sources.
+
+## Test the emulator on a computer (no Android needed)
+
+```sh
+javac -d out app/src/main/java/com/dosland/emu/*.java tools/SelfTest.java
+java -cp out SelfTest app/src/main/assets/dos/dosland-boot.img
+```
+
+The self-test boots DOS, types VER, ECHO, MEM, DIR and EDIT one key at a time, and checks the screen after each. `tools/ConsoleBoot.java` is a simpler driver that prints the screen.
+
+## Controls
+
+- **Tap the screen** to show the keyboard. Back hides the keyboard first; a second Back leaves the app.
+- **Extra-keys bar** (scroll it sideways):
+  - `⌨` shows or hides the keyboard.
+  - `CTRL` and `ALT` are sticky: tap one, then a key, and it applies to that key only.
+  - `ESC`, `TAB`, `- / \ | ~ : =`, `HOME ↑ END PGUP ← ↓ → PGDN`, `DEL INS BKSP ENTER`, `F1`–`F12`.
+  - `A−` and `A+` change the text size. The size is remembered.
+  - `RESET` restarts the emulated PC.
+- **Hardware keyboards** send real keystrokes, including Ctrl+C, Alt combinations, arrows and function keys.
+- **Dragging** pans the screen sideways when it is zoomed in.
+
+## Limits
+
+- **Nothing you create is saved.** The floppy is loaded into memory when the app starts, so files you create or change disappear when you restart. Writing to a real file on the device is the next step.
+- **Only 8086/80186 code runs.** Programs that need 286 or 386 instructions, protected mode or extended memory (for example HIMEM or Windows 3.x) will stop with an "Emulator stopped" message. RESET starts again.
+- **Other graphics modes** (such as 640x480) show a notice instead of the picture. Text-mode programs and mode 13h work.
+- **Sound Blaster 16 digital audio only:** DMA playback, mixer and IRQ 5 are emulated. AUTOEXEC.BAT sets BLASTER=A220 I5 D1 H5 T6 so programs find the card. FM music (OPL at 388h), recording and MIDI are not. The PC speaker is not emulated.
+- **Graphics:** VGA mode 13h (320x200, 256 colours) with its palette. The BIOS answers VGA detection (INT 10h AX=1A00h), EGA information (AX=1200h BL=10h) and the palette calls (AH=10h). Other graphics modes are refused, not shown.
+- **Mouse:** an INT 33h driver (MOUSE.COM) loaded from AUTOEXEC.BAT. A tap is a left click in graphics mode, and in text programs that use the mouse. Without a mouse program, a tap in text mode opens the keyboard as before. There is no mouse cursor in text mode; the program draws its own.
+- **Keyboard:** Ctrl, Alt and Shift state are visible to DOS, and INT 16h stores keystrokes (AH=05h).
+- **Network:** an Ethernet card on IRQ 3 with a packet driver (NETDRV.COM) at INT 60h, loaded from AUTOEXEC.BAT. The guest is at 10.0.2.15 with gateway 10.0.2.2 and DNS 10.0.2.3 (the layout QEMU uses). The gateway answers ARP and ping, relays UDP, resolves names with the phone's resolver, and carries each TCP connection over a real socket. Programs that use it need a DOS TCP/IP stack that speaks the packet driver interface, such as mTCP; that stack is not included in this build. The app requests the Internet permission for this.
+- **No hard disk and no CD-ROM beyond the disks shown.** The CD driver in the original CONFIG.SYS needs IDE hardware, so the setup that ships here leaves it out.
+- **Speed** depends on the phone. The emulator runs on the CPU in Java, so older phones will be slower than a desktop.
+- **Not yet tested on a phone.** The emulator is tested on a computer (see above). The Android screen and keyboard code has been checked against the Android API signatures but has not been run on a device.
+
+## Project layout
+
+```
+build.sh                                          Termux build script
+tools/SelfTest.java                               emulator regression test (any JVM)
+tools/ConsoleBoot.java                            headless driver that prints the screen
+app/src/main/AndroidManifest.xml
+app/src/main/java/com/dosland/MainActivity.java   activity, emulator thread, extra-keys bar
+app/src/main/java/com/dosland/TerminalView.java   text screen drawing, keyboard input
+app/src/main/java/com/dosland/Keys.java           Android keys to BIOS keystrokes
+app/src/main/java/com/dosland/emu/Cpu.java        8086/80186 CPU
+app/src/main/java/com/dosland/emu/Bios.java       BIOS services in Java
+app/src/main/java/com/dosland/emu/Machine.java    RAM, ports, timer, boot
+app/src/main/assets/dos/dosland-boot.img          MS-DOS 6.22 boot floppy (yours)
+```
+
+Only use the MS-DOS image on a machine where you have the rights to it.
+
+## Credits
+
+The screen reader reads DOS text in the IBM PC screen fonts (DosFonts.java).
+The bitmaps come from the pcface project (https://github.com/susam/pcface,
+MIT License):
+
+- moderndos-8x16 is CC0 (public domain), by Modern DOS.
+- The oldschool-* fonts are the Oldschool PC Fonts by VileR
+  (https://int10h.org/oldschool-pc-fonts/), licensed under CC BY-SA 4.0
+  (https://creativecommons.org/licenses/by-sa/4.0/).

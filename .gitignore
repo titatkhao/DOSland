@@ -1,0 +1,6 @@
+build/
+.gradle/
+*.apk
+*.class
+*-c.img
+app/src/main/assets/
