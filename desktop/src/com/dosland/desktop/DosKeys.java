@@ -11,58 +11,20 @@ import java.util.function.Supplier;
 
 /**
  * Turns computer keys into BIOS keystrokes (ASCII plus scan code), with the same rules as the
- * Android app: CTRL and ALT can be latched from the key bar and apply to the next key only,
- * and pasted text is sent at the pace DOS reads it.
+ * Android app. Pasted text is sent at the pace DOS reads it.
  */
 final class DosKeys {
 
-    /** Called when a latched CTRL or ALT is used up or changed, so the key bar can update. */
-    interface ModifierListener {
-        void modifiersChanged();
-    }
-
     private final Supplier<Machine> machine;
-    private final ModifierListener listener;
-    private volatile boolean ctrlSticky;
-    private volatile boolean altSticky;
     private boolean suppressTyped;   // the key was already sent from keyPressed
 
-    DosKeys(Supplier<Machine> machine, ModifierListener listener) {
+    DosKeys(Supplier<Machine> machine) {
         this.machine = machine;
-        this.listener = listener;
     }
 
-    boolean ctrlLatched() {
-        return ctrlSticky;
-    }
-
-    boolean altLatched() {
-        return altSticky;
-    }
-
-    void toggleCtrl() {
-        ctrlSticky = !ctrlSticky;
-        listener.modifiersChanged();
-    }
-
-    void toggleAlt() {
-        altSticky = !altSticky;
-        listener.modifiersChanged();
-    }
-
-    /** Pastes the clipboard text, as Ctrl+Shift+V does. */
-    void pasteClipboard() {
-        paste(clipboardText());
-    }
-
-    /** Sends Escape from the key bar. */
-    void pressEsc() {
-        deliver(27, KeyCodes.SCAN_ESC, false, false);
-    }
-
-    /** Sends one key from the key bar, with any latched modifiers. */
-    void press(int ascii, int scan) {
-        deliver(ascii, scan, false, false);
+    /** Sends Ctrl+C (Break), as the Break menu item does. */
+    void sendBreak() {
+        deliver(3, KeyCodes.letterScan('c'), false, false);
     }
 
     // ---- keys from the screen ----------------------------------------------------
@@ -147,17 +109,10 @@ final class DosKeys {
 
     // ---- sending -----------------------------------------------------------------
 
-    /** Sends one key, applying the latched CTRL and ALT (and any held down), and clears the latch. */
-    private void deliver(int ascii, int scan, boolean heldCtrl, boolean heldAlt) {
+    /** Sends one key, applying Ctrl and Alt if they are held down. */
+    private void deliver(int ascii, int scan, boolean ctrl, boolean alt) {
         Machine m = machine.get();
         if (m == null) return;
-        boolean ctrl = ctrlSticky || heldCtrl;
-        boolean alt = altSticky || heldAlt;
-        if (ctrlSticky || altSticky) {
-            ctrlSticky = false;
-            altSticky = false;
-            listener.modifiersChanged();
-        }
         int[] key = KeyCodes.withModifiers(ascii, scan, ctrl, alt);
         m.pushKey(key[0], key[1]);
     }
@@ -166,7 +121,7 @@ final class DosKeys {
     private void pushShiftFlags(boolean shift, boolean ctrl, boolean alt) {
         Machine m = machine.get();
         if (m != null) {
-            m.setShiftFlags((shift ? 0x03 : 0) | (ctrl || ctrlSticky ? 0x04 : 0) | (alt || altSticky ? 0x08 : 0));
+            m.setShiftFlags((shift ? 0x03 : 0) | (ctrl ? 0x04 : 0) | (alt ? 0x08 : 0));
         }
     }
 
@@ -182,16 +137,21 @@ final class DosKeys {
         return "";
     }
 
+    /** Pastes the clipboard text, as Ctrl+Shift+V does. */
+    void pasteClipboard() {
+        paste(clipboardText());
+    }
+
     /**
-     * Sends pasted or typed text. A single newline is Enter. A longer paste is sent key by key:
-     * at the DOS prompt its line breaks become spaces, so the paste is one command line; in a
-     * program editor such as QBasic they stay as Enter, because the program needs them.
+     * Sends pasted text. A single newline is Enter. A longer paste is sent key by key: at the DOS
+     * prompt its line breaks become spaces, so the paste is one command line; in a program editor
+     * such as QBasic they stay as Enter, because the program needs them.
      */
     void paste(String text) {
         if (text == null || text.isEmpty()) return;
         Machine m = machine.get();
         if (m == null) return;
-        boolean paste = text.length() > 1 && !ctrlSticky && !altSticky;
+        boolean paste = text.length() > 1;
         boolean oneLine = paste && m.atDosPrompt();
         for (int i = 0; i < text.length(); i++) {
             char c = text.charAt(i);

@@ -62,7 +62,7 @@ The result is `DOSland.apk`. Install it on the phone and allow installs from unk
 
 ## Windows version (`desktop/`)
 
-The Windows version is a desktop window with the same MS-DOS screen, key bar, file menu and sound. It uses the same emulator code as the Android app. Only the screen, keyboard, sound and file dialogs are different.
+The Windows version is a desktop window with the same MS-DOS screen, file menu and sound. It uses the same emulator code as the Android app. It has no extra-keys bar: use the physical keyboard. The PC menu has Reset, Send Break (Ctrl+C) and the original-disk restore.
 
 Build it on Windows with a JDK 17 or newer:
 

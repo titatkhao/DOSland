@@ -3,8 +3,6 @@ package com.dosland.desktop;
 import com.dosland.KeyCodes;
 import com.dosland.emu.Machine;
 
-import javax.swing.BorderFactory;
-import javax.swing.JButton;
 import javax.swing.JFileChooser;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
@@ -18,9 +16,6 @@ import javax.swing.Timer;
 import javax.swing.UIManager;
 import javax.swing.border.EmptyBorder;
 import java.awt.BorderLayout;
-import java.awt.Color;
-import java.awt.Font;
-import java.awt.GridLayout;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
 import java.awt.event.WindowAdapter;
@@ -41,9 +36,6 @@ public final class DosLandApp extends JFrame {
 
     static final String VERSION = "1.5";
     private static final int STEPS_PER_SLICE = 300000;   // instructions per emulator slice
-    private static final Color KEY_BG = new Color(0x1F, 0x1F, 0x1F);
-    private static final Color KEY_ON_BG = new Color(0xE6, 0xE6, 0xE6);
-    private static final Color KEY_FG = new Color(0xD8, 0xD8, 0xD8);
 
     private volatile Machine machine;
     private volatile boolean emulating;
@@ -52,14 +44,12 @@ public final class DosLandApp extends JFrame {
     private final DosScreen screen;
     private final DosKeys keys;
     private final JLabel status = new JLabel(" ");
-    private JButton ctrlButton;
-    private JButton altButton;
     private final Preferences prefs = Preferences.userNodeForPackage(DosLandApp.class);
 
     public DosLandApp() {
         super("DOSland " + VERSION);
         setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
-        keys = new DosKeys(() -> machine, this::refreshModifierButtons);
+        keys = new DosKeys(() -> machine);
         screen = new DosScreen(() -> machine);
         screen.setZoom(prefsZoom());
         screen.setFocusTraversalKeysEnabled(false);   // Tab goes to DOS, not to the next control
@@ -83,7 +73,6 @@ public final class DosLandApp extends JFrame {
         setJMenuBar(buildMenus());
         JPanel root = new JPanel(new BorderLayout());
         root.add(screen, BorderLayout.CENTER);
-        root.add(buildKeyBar(), BorderLayout.SOUTH);
         status.setBorder(new EmptyBorder(2, 6, 2, 6));
         status.getAccessibleContext().setAccessibleName("Status");
         root.add(status, BorderLayout.NORTH);
@@ -134,11 +123,12 @@ public final class DosLandApp extends JFrame {
         bar.add(files);
 
         JMenu edit = new JMenu("Edit");
-        edit.add(menuItem("Paste from the clipboard (also Ctrl+Shift+V)", () -> keys.pasteClipboard()));
+        edit.add(menuItem("Paste from the clipboard (Ctrl+Shift+V)", () -> keys.pasteClipboard()));
         bar.add(edit);
 
         JMenu pc = new JMenu("PC");
         pc.add(menuItem("Reset the PC (cold boot)", this::reboot));
+        pc.add(menuItem("Send Break (Ctrl+C)", () -> keys.sendBreak()));
         pc.add(menuItem("Restore the original disks, discarding all changes", this::restoreOriginals));
         pc.addSeparator();
         pc.add(menuItem("Larger text", () -> changeZoom(1.1f)));
@@ -163,98 +153,6 @@ public final class DosLandApp extends JFrame {
         screen.setZoom(screen.getZoom() * factor);
         prefs.putFloat("zoom", screen.getZoom());
         screen.requestFocusInWindow();
-    }
-
-    /**
-     * The key bar: Termux's extra keys plus the MS-DOS keys a PC keyboard has and a laptop may not.
-     * The keys never take keyboard focus, so typing always goes to the DOS screen.
-     */
-    private JPanel buildKeyBar() {
-        JPanel bar = new JPanel(new GridLayout(0, 8, 2, 2));
-        bar.setBorder(BorderFactory.createEmptyBorder(2, 2, 2, 2));
-        bar.setBackground(new Color(0x0D, 0x0D, 0x0D));
-        key(bar, "ESC", keys::pressEsc);
-        key(bar, "/", () -> keys.press('/', KeyCodes.scanOf('/')));
-        key(bar, "\\", () -> keys.press('\\', KeyCodes.scanOf('\\')));
-        key(bar, "-", () -> keys.press('-', KeyCodes.scanOf('-')));
-        key(bar, "HOME", () -> keys.press(0, KeyCodes.SCAN_HOME));
-        key(bar, "↑", () -> keys.press(0, KeyCodes.SCAN_UP));
-        key(bar, "END", () -> keys.press(0, KeyCodes.SCAN_END));
-        key(bar, "PGUP", () -> keys.press(0, KeyCodes.SCAN_PGUP));
-        key(bar, "TAB", () -> keys.press(9, KeyCodes.SCAN_TAB));
-        ctrlButton = key(bar, "CTRL", keys::toggleCtrl);
-        altButton = key(bar, "ALT", keys::toggleAlt);
-        key(bar, "←", () -> keys.press(0, KeyCodes.SCAN_LEFT));
-        key(bar, "↓", () -> keys.press(0, KeyCodes.SCAN_DOWN));
-        key(bar, "→", () -> keys.press(0, KeyCodes.SCAN_RIGHT));
-        key(bar, "PGDN", () -> keys.press(0, KeyCodes.SCAN_PGDN));
-        bar.add(new JLabel(""));   // fills the rest of the row
-        for (int n = 1; n <= 10; n++) {
-            final int fn = n;
-            key(bar, "F" + n, () -> keys.press(0, KeyCodes.fnScan(fn)));
-        }
-        key(bar, "INS", () -> keys.press(0, KeyCodes.SCAN_INS));
-        key(bar, "DEL", () -> keys.press(0, KeyCodes.SCAN_DEL));
-        key(bar, "BRK", () -> keys.press(3, KeyCodes.letterScan('c')));   // Ctrl+C
-        key(bar, "REBOOT", this::reboot);
-        key(bar, "RESTORE", this::restoreOriginals);
-        key(bar, "FILES", this::showFilesMenu);
-        return bar;
-    }
-
-    private JButton key(JPanel bar, String label, Runnable action) {
-        JButton b = new JButton(label);
-        b.setFocusable(false);
-        b.setMargin(new java.awt.Insets(2, 2, 2, 2));
-        b.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 12));
-        b.setBackground(KEY_BG);
-        b.setForeground(KEY_FG);
-        b.setOpaque(true);
-        b.getAccessibleContext().setAccessibleName(describe(label));
-        b.setToolTipText(describe(label));
-        b.addActionListener(e -> action.run());
-        bar.add(b);
-        return b;
-    }
-
-    /** Spoken and tooltip names for the key bar, as the Android app gives them. */
-    private static String describe(String label) {
-        switch (label) {
-            case "ESC": return "Escape";
-            case "TAB": return "Tab";
-            case "CTRL": return "Control, sticky: applies to the next key";
-            case "ALT": return "Alt, sticky: applies to the next key";
-            case "↑": return "Up arrow";
-            case "↓": return "Down arrow";
-            case "←": return "Left arrow";
-            case "→": return "Right arrow";
-            case "HOME": return "Home";
-            case "END": return "End";
-            case "PGUP": return "Page up";
-            case "PGDN": return "Page down";
-            case "INS": return "Insert";
-            case "DEL": return "Delete";
-            case "BRK": return "Break, Control C";
-            case "REBOOT": return "Reboot MS-DOS";
-            case "RESTORE": return "Restore the original disks, discarding all changes";
-            case "FILES": return "Import, export and back up files on C: and D:";
-            case "\\": return "Backslash";
-            case "/": return "Slash";
-            case "-": return "Hyphen";
-            default: return label;
-        }
-    }
-
-    /** Shows the CTRL and ALT keys as latched (dark on light) or not. Called from any thread. */
-    private void refreshModifierButtons() {
-        SwingUtilities.invokeLater(() -> {
-            boolean c = keys.ctrlLatched();
-            boolean a = keys.altLatched();
-            ctrlButton.setBackground(c ? KEY_ON_BG : KEY_BG);
-            ctrlButton.setForeground(c ? Color.BLACK : KEY_FG);
-            altButton.setBackground(a ? KEY_ON_BG : KEY_BG);
-            altButton.setForeground(a ? Color.BLACK : KEY_FG);
-        });
     }
 
     // ---- booting and the emulator thread ------------------------------------------
