@@ -299,19 +299,19 @@ public class MainActivity extends Activity implements TerminalListener {
             char c = text.charAt(i);
             if (c == '\r' && i + 1 < text.length() && text.charAt(i + 1) == '\n') continue;
             if (c == '\r' || c == '\n') {
-                if (!paste) deliver(13, Keys.SCAN_ENTER);
-                else if (oneLine) deliverPaste(' ', Keys.scanOf(' '));
-                else deliverPaste(13, Keys.SCAN_ENTER);
+                if (!paste) deliver(13, KeyCodes.SCAN_ENTER);
+                else if (oneLine) deliverPaste(' ', KeyCodes.scanOf(' '));
+                else deliverPaste(13, KeyCodes.SCAN_ENTER);
             } else if (c < 0x80) {
-                if (paste) deliverPaste(c, Keys.scanOf(c));
-                else deliver(c, Keys.scanOf(c));
+                if (paste) deliverPaste(c, KeyCodes.scanOf(c));
+                else deliver(c, KeyCodes.scanOf(c));
             }
         }
     }
 
     @Override
     public void onDeleteBefore(int count) {
-        for (int i = 0; i < count; i++) deliver(8, Keys.SCAN_BS);
+        for (int i = 0; i < count; i++) deliver(8, KeyCodes.SCAN_BS);
     }
 
     @Override
@@ -336,7 +336,7 @@ public class MainActivity extends Activity implements TerminalListener {
             altSticky = false;
             runOnUiThread(this::refreshModifierButtons);
         }
-        int[] key = Keys.withModifiers(ascii, scan, ctrl, alt);
+        int[] key = KeyCodes.withModifiers(ascii, scan, ctrl, alt);
         m.pushKey(key[0], key[1]);
     }
 
@@ -394,17 +394,17 @@ public class MainActivity extends Activity implements TerminalListener {
 
         // Termux's two rows of equal-width keys.
         LinearLayout row1 = gridRow(bar);
-        gridKey(row1, "ESC", press(27, Keys.SCAN_ESC));
-        gridKey(row1, "/", press('/', Keys.scanOf('/')));
-        gridKey(row1, "\\", press('\\', Keys.scanOf('\\')));
-        gridKey(row1, "-", press('-', Keys.scanOf('-')));
-        gridKey(row1, "HOME", press(0, Keys.SCAN_HOME));
-        gridKey(row1, "↑", press(0, Keys.SCAN_UP));
-        gridKey(row1, "END", press(0, Keys.SCAN_END));
-        gridKey(row1, "PGUP", press(0, Keys.SCAN_PGUP));
+        gridKey(row1, "ESC", press(27, KeyCodes.SCAN_ESC));
+        gridKey(row1, "/", press('/', KeyCodes.scanOf('/')));
+        gridKey(row1, "\\", press('\\', KeyCodes.scanOf('\\')));
+        gridKey(row1, "-", press('-', KeyCodes.scanOf('-')));
+        gridKey(row1, "HOME", press(0, KeyCodes.SCAN_HOME));
+        gridKey(row1, "↑", press(0, KeyCodes.SCAN_UP));
+        gridKey(row1, "END", press(0, KeyCodes.SCAN_END));
+        gridKey(row1, "PGUP", press(0, KeyCodes.SCAN_PGUP));
 
         LinearLayout row2 = gridRow(bar);
-        gridKey(row2, "TAB", press(9, Keys.SCAN_TAB));
+        gridKey(row2, "TAB", press(9, KeyCodes.SCAN_TAB));
         ctrlButton = gridKey(row2, "CTRL", () -> {
             ctrlSticky = !ctrlSticky;
             refreshModifierButtons();
@@ -413,10 +413,10 @@ public class MainActivity extends Activity implements TerminalListener {
             altSticky = !altSticky;
             refreshModifierButtons();
         });
-        gridKey(row2, "←", press(0, Keys.SCAN_LEFT));
-        gridKey(row2, "↓", press(0, Keys.SCAN_DOWN));
-        gridKey(row2, "→", press(0, Keys.SCAN_RIGHT));
-        gridKey(row2, "PGDN", press(0, Keys.SCAN_PGDN));
+        gridKey(row2, "←", press(0, KeyCodes.SCAN_LEFT));
+        gridKey(row2, "↓", press(0, KeyCodes.SCAN_DOWN));
+        gridKey(row2, "→", press(0, KeyCodes.SCAN_RIGHT));
+        gridKey(row2, "PGDN", press(0, KeyCodes.SCAN_PGDN));
         gridKey(row2, "⌨", () -> toggleKeyboard());
 
         // MS-DOS keys, scrolling sideways.
@@ -429,9 +429,9 @@ public class MainActivity extends Activity implements TerminalListener {
 
     private Runnable dosKeyAction(String label) {
         switch (label) {
-            case "INS": return press(0, Keys.SCAN_INS);
-            case "DEL": return press(0, Keys.SCAN_DEL);
-            case "BRK": return press(3, Keys.letterScan('c'));   // Ctrl+C
+            case "INS": return press(0, KeyCodes.SCAN_INS);
+            case "DEL": return press(0, KeyCodes.SCAN_DEL);
+            case "BRK": return press(3, KeyCodes.letterScan('c'));   // Ctrl+C
             case "REBOOT": return () -> {                       // Ctrl+Alt+Del: cold boot
                 Machine m = machine;
                 if (m != null) m.reset();
@@ -441,7 +441,7 @@ public class MainActivity extends Activity implements TerminalListener {
             default:
                 // F1..F10
                 int n = Integer.parseInt(label.substring(1));
-                return press(0, Keys.fnScan(n));
+                return press(0, KeyCodes.fnScan(n));
         }
     }
 

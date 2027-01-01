@@ -60,6 +60,24 @@ If step 3 fails, change `-g` to `-g:none` in step 2, then run steps 2 to 4 again
 
 The result is `DOSland.apk`. Install it on the phone and allow installs from unknown sources. The debug key means Android treats it as a development build.
 
+## Windows version (`desktop/`)
+
+The Windows version is a desktop window with the same MS-DOS screen, key bar, file menu and sound. It uses the same emulator code as the Android app. Only the screen, keyboard, sound and file dialogs are different.
+
+Build it on Windows with a JDK 17 or newer:
+
+```bat
+desktop\build-windows.bat
+```
+
+This writes `build\windows\DOSland.jar`. Run it with `java -jar build\windows\DOSland.jar`. Put the assets folder (see below) in a folder named `dos` next to the jar.
+
+To package it as a Windows program, use `jpackage` (it needs the WiX Toolset to make an `exe` installer). Copy the `dos` folder into `build\windows` first, so the installer includes it.
+
+The saved disks are kept in `%LOCALAPPDATA%\DOSland`. Files you create in DOS stay there between runs.
+
+Not tested on Windows yet: sound, the screen reader support (Java Access Bridge with NVDA), and the file dialogs.
+
 ## Assets (not in this repository)
 
 The disk images and driver programs are not in this repository. Put them in `app/src/main/assets/dos/`, where the repository has a placeholder file that lists what is needed. Git ignores the image and program files there. The app needs them before it builds and runs:
@@ -118,6 +136,7 @@ app/src/main/java/com/dosland/Keys.java           Android keys to BIOS keystroke
 app/src/main/java/com/dosland/emu/Cpu.java        8086/80186 CPU
 app/src/main/java/com/dosland/emu/Bios.java       BIOS services in Java
 app/src/main/java/com/dosland/emu/Machine.java    RAM, ports, timer, boot
+desktop/src/com/dosland/desktop/   Windows version: window, screen, keys, sound, disks
 app/src/main/assets/dos/dosland-boot.img          MS-DOS 6.22 boot floppy (yours)
 ```
 
